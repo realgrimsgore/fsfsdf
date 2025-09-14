@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>iPhone Camera Viewer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { 
+            background-color: black; 
+            color: white; 
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        #video {
+            width: 100%;
+            max-width: 400px;
+            border: 3px solid #007AFF;
+            border-radius: 15px;
+            margin: 20px 0;
+        }
+        .btn {
+            background-color: #007AFF;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            margin: 15px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .btn:active {
+            background-color: #0056CC;
+        }
+        .status {
+            margin: 20px;
+            padding: 15px;
+            background-color: #1C1C1E;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        #photos {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 20px;
+        }
+        #photos img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            margin: 5px;
+            border: 2px solid #007AFF;
+            border-radius: 8px;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 iPhone Camera Viewer</h1>
+        
+        <div class="status" id="status">Tap "Start Camera" to begin...</div>
+        
+        <video id="video" autoplay playsinline></video>
+        
+        <div>
+            <button class="btn" onclick="startCamera()">Start Camera</button>
+            <button class="btn" onclick="takePicture()">Take Picture</button>
+            <button class="btn" onclick="switchCamera()">Switch Camera</button>
+            <button class="btn" onclick="stopCamera()">Stop Camera</button>
+        </div>
+        
+        <div id="photos"></div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const status = document.getElementById('status');
+        let currentStream = null;
+        let facingMode = 'environment'; // Back camera by default
+
+        function updateStatus(message) {
+            status.textContent = message;
+            console.log(message);
+        }
+
+        function startCamera() {
+            updateStatus('Requesting camera access...');
+            
+            // Stop any existing stream
+            if (currentStream) {
+                stopCamera();
+            }
+
+            const constraints = {
+                video: { 
+                    facingMode: facingMode,
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 }
+                },
+                audio: false
+            };
+
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(function(stream) {
+                    currentStream = stream;
+                    video.srcObject = stream;
+                    updateStatus('Camera active - ' + 
+                        (facingMode === 'environment' ? 'Back camera 📷' : 'Front camera 🤳'));
+                })
+                .catch(function(err) {
+                    updateStatus('Error: ' + err.message);
+                    console.error('Camera error:', err);
+                });
+        }
+
+        function stopCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                currentStream = null;
+                updateStatus('Camera stopped');
+            }
+        }
+
+        function switchCamera() {
+            stopCamera();
+            facingMode = facingMode === 'environment' ? 'user' : 'environment';
+            setTimeout(startCamera, 300);
+        }
+
+        function takePicture() {
+            if (!currentStream) {
+                updateStatus('Start camera first!');
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Create image element
+            const img = document.createElement('img');
+            img.src = canvas.toDataURL('image/jpeg', 0.8);
+            img.alt = 'Captured photo';
+            
+            // Add to photos container
+            document.getElementById('photos').appendChild(img);
+            
+            // Optional: Auto-download
+            const link = document.createElement('a');
+            link.download = 'iphone_photo_' + new Date().toISOString().replace(/:/g, '-') + '.jpg';
+            link.href = canvas.toDataURL('image/jpeg');
+            link.click();
+            
+            updateStatus('Photo captured and downloaded!');
+        }
+
+        // Clean up when page closes
+        window.addEventListener('beforeunload', stopCamera);
+    </script>
+</body>
+</html>
